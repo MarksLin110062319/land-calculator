@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>廠房特約事項產生器 Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --bg: #f3f1eb;
+      --surface: #ffffff;
+      --surface-soft: #fbfaf6;
+      --ink: #202622;
+      --muted: #657068;
+      --line: #d9ded6;
+      --strong: #24483d;
+      --strong-2: #3b705f;
+      --field: #f8faf7;
+      --warn: #9f4b28;
+      --warn-bg: #fff3ea;
+      --danger: #9e2f2f;
+      --danger-bg: #fff0f0;
+      --note: #3f5f96;
+      --note-bg: #eef4ff;
+      --shadow: 0 12px 32px rgba(29, 37, 32, 0.10);
+      --radius: 8px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    button, input, select, textarea { font: inherit; }
+
+    header {
+      min-height: 64px;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--strong);
+      color: #fff;
+      border-bottom: 4px solid #d2b35b;
+    }
+
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .brand h1 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: 0; }
+    .brand span { font-size: 12px; color: rgba(255,255,255,0.78); }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .layout {
+      min-height: calc(100vh - 68px);
+      display: grid;
+      grid-template-columns: 320px minmax(430px, 1fr) 420px;
+      gap: 0;
+    }
+
+    aside, main, .result-panel {
+      min-width: 0;
+      overflow: auto;
+      max-height: calc(100vh - 68px);
+    }
+
+    aside {
+      background: var(--surface-soft);
+      border-right: 1px solid var(--line);
+      padding: 20px;
+    }
+
+    main { padding: 22px; }
+
+    .result-panel {
+      background: var(--surface);
+      border-left: 1px solid var(--line);
+      padding: 20px;
+    }
+
+    .section { margin-bottom: 22px; }
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .section-subtitle {
+      margin: -4px 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .question-list { display: grid; gap: 14px; }
+    .question {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 4px 14px rgba(29, 37, 32, 0.05);
+    }
+    .question.excluded {
+      background: #f2f4f0;
+      border-style: dashed;
+      box-shadow: none;
+      color: var(--muted);
+    }
+    .question-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .question-heading {
+      min-width: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .question-title { margin: 0; font-size: 16px; line-height: 1.45; }
+    .question-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: #fff;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      font-weight: 700;
+    }
+    .icon-btn:hover { border-color: var(--danger); color: var(--danger); background: #fff8f8; }
+    .icon-btn.restore:hover { border-color: var(--strong-2); color: var(--strong-2); background: #f2fbf6; }
+
+    .tag {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--strong);
+      background: #e8f1ed;
+      border: 1px solid #cae1d7;
+      white-space: nowrap;
+    }
+    .tag.warn { color: var(--warn); background: var(--warn-bg); border-color: #f0c9b3; }
+    .tag.danger { color: var(--danger); background: var(--danger-bg); border-color: #efc3c3; }
+
+    .options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+    }
+    .option {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      cursor: pointer;
+      color: var(--ink);
+      line-height: 1.35;
+      font-size: 14px;
+    }
+    .option input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--strong-2);
+      flex-shrink: 0;
+    }
+    .option:has(input:checked) {
+      border-color: var(--strong-2);
+      background: #edf7f2;
+      box-shadow: inset 0 0 0 1px rgba(56, 111, 93, 0.25);
+    }
+
+    .followups {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    label.field { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--field);
+      color: var(--ink);
+      border-radius: var(--radius);
+      padding: 10px 11px;
+      outline: none;
+      min-height: 40px;
+    }
+    .field textarea { resize: vertical; min-height: 70px; line-height: 1.6; }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: var(--strong-2);
+      box-shadow: 0 0 0 3px rgba(56, 111, 93, 0.14);
+      background: #fff;
+    }
+    .hidden { display: none !important; }
+
+    .output-block {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .output-title {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      background: #eef4ef;
+      color: var(--strong);
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .output-body { padding: 12px; font-size: 14px; line-height: 1.75; }
+    .output-body ol, .output-body ul { margin: 0; padding-left: 22px; }
+    .output-body li + li { margin-top: 6px; }
+    .clause-list { display: grid; gap: 10px; }
+    .clause {
+      padding: 11px 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      white-space: pre-wrap;
+    }
+    .empty-state { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 0; }
+    .risk-list li.danger { color: var(--danger); }
+    .risk-list li.warn { color: var(--warn); }
+
+    .excel-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+    .excel-table th, .excel-table td {
+      border: 1px solid var(--line);
+      padding: 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .excel-table th { width: 38%; background: #f1f5f2; color: var(--strong); }
+
+    .btn {
+      border: 1px solid transparent;
+      background: var(--strong-2);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      cursor: pointer;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
+    }
+    .btn:hover { background: var(--strong); box-shadow: var(--shadow); }
+    .btn:active { transform: translateY(1px); }
+    .btn.secondary { color: var(--strong); background: #fff; border-color: var(--line); }
+    .btn.secondary:hover { background: var(--surface-soft); box-shadow: none; }
+    .btn.small { min-height: 30px; padding: 5px 9px; font-size: 12px; }
+
+    .manage-list { display: grid; gap: 8px; }
+    .manage-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .manage-row span { min-width: 0; }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--ink);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.18s, transform 0.18s;
+      z-index: 10;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .print-area { display: none; }
+
+    @media (max-width: 1180px) {
+      .layout { grid-template-columns: 300px 1fr; }
+      .result-panel { grid-column: 1 / -1; max-height: none; border-left: 0; border-top: 1px solid var(--line); }
+    }
+
+    @media (max-width: 760px) {
+      header { align-items: flex-start; flex-direction: column; }
+      .layout { display: block; }
+      aside, main, .result-panel { max-height: none; overflow: visible; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+      .options, .followups { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { background: #fff; color: #000; }
+      header, .layout, .toast { display: none !important; }
+      .print-area {
+        display: block;
+        font-family: "Microsoft JhengHei", "Noto Sans TC", serif;
+        font-size: 12pt;
+        line-height: 1.7;
+      }
+      .print-area h1 { margin: 0 0 6mm; text-align: center; font-size: 18pt; letter-spacing: 0; }
+      .print-area h2 { margin: 8mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid #333; font-size: 13pt; }
+      .print-area p { margin: 0 0 2.5mm; break-inside: avoid; }
+      .print-summary { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+      .print-summary th, .print-summary td {
+        border: 1px solid #999;
+        padding: 2mm;
+        text-align: left;
+        vertical-align: top;
+      }
+      .print-summary th { width: 34%; background: #f3f3f3; }
+      .print-meta { margin-bottom: 6mm; text-align: right; color: #555; font-size: 10pt; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>廠房特約事項產生器 Demo</h1>
+      <span>廠房案件問答、特約勾選、風險提醒與 PDF 匯出</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn secondary" type="button" id="loadSampleBtn">載入範例</button>
+      <button class="btn secondary" type="button" id="resetBtn">清空</button>
+      <button class="btn" type="button" id="copyBtn">複製特約</button>
+      <button class="btn" type="button" id="downloadBtn">匯出 PDF</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <section class="section">
+        <h2 class="section-title">問題管理 <span class="tag" id="activeQuestionCount">啟用 16 題</span></h2>
+        <p class="section-subtitle">打叉代表這個案件確定不用回答該題；空著則代表尚未確認。被排除的題目不會產生特約，但仍可能依其他答案形成風險提醒。</p>
+        <button class="btn secondary" type="button" id="restoreAllBtn">恢復全部問題</button>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">已排除問題</h2>
+        <div class="manage-list" id="excludedQuestions">
+          <p class="empty-state">目前沒有排除任何問題。</p>
+        </div>
+      </section>
+    </aside>
+
+    <main>
+      <section class="section">
+        <h2 class="section-title">廠房風險問答 <span class="tag">第一版 16 題</span></h2>
+        <p class="section-subtitle">依據廠房與增補特約資料整理。外勤人員只要回答現場狀況；右側會即時產生特約草稿、風險提醒和待補資料。</p>
+        <div class="question-list" id="questionList"></div>
+      </section>
+    </main>
+
+    <section class="result-panel">
+      <div class="output-block">
+        <div class="output-title">特約事項草稿 <span class="tag" id="clauseCount">0 條</span></div>
+        <div class="output-body" id="clauseOutput"><p class="empty-state">請先回答中間的廠房問題。</p></div>
+      </div>
+
+      <div class="output-block">
+        <div class="output-title">高風險提醒 <span class="tag warn" id="riskCount">0 項</span></div>
+        <div class="output-body" id="riskOutput"><p class="empty-state">目前尚無高風險提醒。</p></div>
+      </div>
+
+      <div class="output-block">
+        <div class="output-title">待補資料清單 <span class="tag" id="missingCount">0 項</span></div>
+        <div class="output-body" id="missingOutput"><p class="empty-state">空白或不確定的欄位會列在這裡。</p></div>
+      </div>
+
+      <div class="output-block">
+        <div class="output-title">Excel 欄位摘要</div>
+        <div class="output-body" id="excelOutput"><p class="empty-state">回答問題後，這裡會整理成案件表欄位。</p></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="print-area" id="printArea"></div>
+  <div class="toast" id="toast">已複製</div>
+
+  <script>
+    const questions = [
+      {
+        id: "objectBundle",
+        title: "標的是否包含多筆土地、建物、共同使用範圍或須同時買受的地號？",
+        risk: "高",
+        note: "廠房常有土地、建物、多筆地號、道路持分或共用範圍綁在一起。",
+        options: [
+          { value: "single", label: "單一標的，範圍清楚" },
+          { value: "multiLand", label: "多筆地號須同時取得" },
+          { value: "landBuilding", label: "土地與建物需綁定移轉" },
+          { value: "sharedArea", label: "含道路、共用土地或共同管理範圍" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "標的範圍", show: ["multiLand", "landBuilding", "sharedArea"], placeholder: "例如：1078、1079、1080地號須同時取得；含私設道路持分" }
+        ]
+      },
+      {
+        id: "zoningFactory",
+        title: "使用分區、建物用途、工廠登記或營業登記是否需要處理？",
+        risk: "最高",
+        note: "廠房能不能合法營運，通常比一般住宅更關鍵。",
+        options: [
+          { value: "clear", label: "用途與登記已確認" },
+          { value: "factoryMoveIn", label: "買方需辦工廠登記或遷入" },
+          { value: "sellerMoveOut", label: "賣方需遷出營業或工廠登記" },
+          { value: "mixedUse", label: "廠住混合或用途不一致" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "deadline", label: "辦理期限或責任", show: ["factoryMoveIn", "sellerMoveOut", "mixedUse"], placeholder: "例如：撥款後70日內遷入廠登；賣方點交前遷出營登" }
+        ]
+      },
+      {
+        id: "unregisteredBuilding",
+        title: "是否有未保存建物、稅籍移轉、違建或現況合法性問題？",
+        risk: "高",
+        note: "廠房資料中常見未保存建物、稅籍資料或現況承受條款。",
+        options: [
+          { value: "none", label: "沒有" },
+          { value: "taxTransfer", label: "有未保存建物，需稅籍移轉" },
+          { value: "asIs", label: "買方現況承受" },
+          { value: "demolish", label: "需拆除、滅失或清空" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "建物或稅籍狀態", show: ["taxTransfer", "asIs", "demolish"], placeholder: "例如：未保存登記建物稅籍由買方承受；點交前拆除鐵皮增建" }
+        ]
+      },
+      {
+        id: "soilPollution",
+        title: "是否需要土壤污染檢測、污染改善或解除條件？",
+        risk: "最高",
+        note: "工業地與廠房最重要的特殊紅旗之一。",
+        options: [
+          { value: "notNeeded", label: "不需要或已確認無污染疑慮" },
+          { value: "sellerPays", label: "需檢測，費用賣方負擔" },
+          { value: "buyerPays", label: "需檢測，費用買方負擔" },
+          { value: "cancelIfPolluted", label: "污染或需改善可解除契約" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "condition", label: "檢測與解除條件", show: ["sellerPays", "buyerPays", "cancelIfPolluted"], placeholder: "例如：檢測報告有污染需改善時，雙方得解除，賣方無息返還價金" }
+        ]
+      },
+      {
+        id: "condition",
+        title: "屋況、漏水、現況交屋或瑕疵擔保免責如何約定？",
+        risk: "高",
+        note: "廠房漏水可能影響機械設備、天車與營運安全。",
+        options: [
+          { value: "normal", label: "一般屋況，無特別免責" },
+          { value: "asIsWaiver", label: "現況交屋，賣方免瑕疵擔保" },
+          { value: "leakWaiver", label: "買方知悉漏水並自行維護" },
+          { value: "sixMonthWarranty", label: "賣方負六個月漏水保固" },
+          { value: "partialRepair", label: "部分區域賣方仍需修繕" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "scope", label: "瑕疵範圍與保固起算", show: ["asIsWaiver", "leakWaiver", "sixMonthWarranty", "partialRepair"], placeholder: "例如：浴室、廚房仍由賣方修繕；點交日起六個月" }
+        ]
+      },
+      {
+        id: "utilitiesPower",
+        title: "水、電、動力電、電錶、水錶、容量保留或移轉費用是否需約定？",
+        risk: "最高",
+        note: "廠房用電容量與水電錶權屬，會直接影響買方能否使用廠房。",
+        options: [
+          { value: "normal", label: "水電正常，無特殊處理" },
+          { value: "noMeter", label: "無獨立水電錶，買方自行申請" },
+          { value: "borrowedMeter", label: "水錶或電錶借他人名義" },
+          { value: "powerTransfer", label: "動力電或用電容量需移轉" },
+          { value: "testBeforeTransfer", label: "完稅過戶前須試水電" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "水電與容量內容", show: ["noMeter", "borrowedMeter", "powerTransfer", "testBeforeTransfer"], placeholder: "例如：12廠動力電隨同移轉，費用由買方負擔；水錶借名點交後自行申請" }
+        ]
+      },
+      {
+        id: "equipment",
+        title: "機器設備、天車、固定物、動力設備或附屬設備是否包含買賣？",
+        risk: "最高",
+        note: "廠房設備價值高，天車還牽涉規格、安全檢驗與交付狀態。",
+        options: [
+          { value: "none", label: "沒有附贈或設備另議" },
+          { value: "fixedObjects", label: "含固定物或一般設備" },
+          { value: "crane", label: "含天車、吊車或高價設備" },
+          { value: "powerEquipment", label: "含動力設備或變電設備" },
+          { value: "unclear", label: "設備名稱、規格或數量不清" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "list", label: "設備清單與狀態", show: ["fixedObjects", "crane", "powerEquipment", "unclear"], placeholder: "例如：天車1台，需補噸數、型號、安全檢驗紀錄；固定物依現況點交" }
+        ]
+      },
+      {
+        id: "solar",
+        title: "是否有太陽能、屋頂出租、台電合約或收益移轉？",
+        risk: "最高",
+        note: "資料中出現屋頂太陽能出租台電且租期剩餘多年，應獨立處理。",
+        options: [
+          { value: "none", label: "沒有" },
+          { value: "equipmentOnly", label: "有太陽能設備但無租約" },
+          { value: "taipowerLease", label: "有台電或屋頂出租合約" },
+          { value: "incomeSplit", label: "租金或收益需分算" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "合約、租期與收益", show: ["equipmentOnly", "taipowerLease", "incomeSplit"], placeholder: "例如：屋頂出租台電剩12年，點交日起租金歸買方，換約費用由買方負擔" }
+        ]
+      },
+      {
+        id: "delivery",
+        title: "點交、淨空、延遲點交、補貼、保留款或售後使用如何約定？",
+        risk: "高",
+        note: "營運中廠房常無法立刻淨空，需把延遲與補貼講清楚。",
+        options: [
+          { value: "normal", label: "一般點交" },
+          { value: "vacate", label: "賣方點交前淨空" },
+          { value: "delay", label: "可延遲點交並補貼" },
+          { value: "retainPayment", label: "需保留款或附條件撥款" },
+          { value: "sellerUse", label: "賣方點交前仍營運或使用" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "點交條件", show: ["vacate", "delay", "retainPayment", "sellerUse"], placeholder: "例如：延至116/1/20點交，每月補貼20萬元；一成簽約款保留至淨空" }
+        ]
+      },
+      {
+        id: "lease",
+        title: "是否有售後回租、既有租約、承租人占用、押金或租金切算？",
+        risk: "最高",
+        note: "廠房常出現賣方賣掉後繼續租用，或第三人承租人需排除。",
+        options: [
+          { value: "none", label: "沒有出租或占用" },
+          { value: "sellerLeaseback", label: "售後由賣方回租" },
+          { value: "tenantTransfer", label: "租約隨同移轉買方" },
+          { value: "tenantRemove", label: "賣方需排除承租人" },
+          { value: "depositRent", label: "押金、租金或違約金需切算" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "租約與占用內容", show: ["sellerLeaseback", "tenantTransfer", "tenantRemove", "depositRent"], placeholder: "例如：承租人租約至114年8月底，賣方點交前排除；押租金依點交日分算" }
+        ]
+      },
+      {
+        id: "escrowPayment",
+        title: "價金履保、本票、簽約金是否入專戶、解繳人或撥款條件是否需特約？",
+        risk: "最高",
+        note: "廠房金額大，且資料中常有現金、本票、解繳人代存專戶或款項不入專戶。",
+        options: [
+          { value: "normal", label: "一般履保專戶付款" },
+          { value: "notInEscrow", label: "部分款項不入專戶" },
+          { value: "promissoryNote", label: "有本票或商業本票" },
+          { value: "collector", label: "由解繳人或收款人代存專戶" },
+          { value: "releaseCondition", label: "撥款需附條件" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "金流與撥款條件", show: ["notInEscrow", "promissoryNote", "collector", "releaseCondition"], placeholder: "例如：現金540萬及商業本票160萬由收款人存入專戶；點交完成後撥款" }
+        ]
+      },
+      {
+        id: "loan",
+        title: "貸款成數、核貸不足、補足現金或解約條件是否需約定？",
+        risk: "高",
+        note: "高總價廠房常以貸款成數作交易續行條件。",
+        options: [
+          { value: "none", label: "無貸款條件" },
+          { value: "threshold", label: "需達指定成數或金額" },
+          { value: "buyerMakeup", label: "核貸不足買方補足現金" },
+          { value: "cancelIfInsufficient", label: "核貸不足可解除" },
+          { value: "buyerCooperate", label: "買方未配合文件須自負責任" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "貸款條件", show: ["threshold", "buyerMakeup", "cancelIfInsufficient", "buyerCooperate"], placeholder: "例如：貸款八成，不足額由買方補足；因買方信用或文件不全致不足不得解約" }
+        ]
+      },
+      {
+        id: "titleDebt",
+        title: "抵押權、設定、塗銷、限制登記或產權負擔是否需處理？",
+        risk: "最高",
+        note: "廠房交易常有銀行抵押、舊設定或私人負擔需塗銷。",
+        options: [
+          { value: "none", label: "沒有" },
+          { value: "bankMortgage", label: "有銀行抵押需塗銷" },
+          { value: "privateDebt", label: "有私人設定或民間債權" },
+          { value: "registryCheck", label: "最新謄本或權利狀待補核對" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "產權負擔內容", show: ["bankMortgage", "privateDebt", "registryCheck"], placeholder: "例如：抵押權應於過戶前塗銷；民間債權無法解除即解約" }
+        ]
+      },
+      {
+        id: "coOwnership",
+        title: "共有、持分、優先購買權、土地法34-1或共用土地配合是否需確認？",
+        risk: "高",
+        note: "廠房常涉及共有土地、道路持分或共有物出售程序。",
+        options: [
+          { value: "none", label: "沒有共有或持分問題" },
+          { value: "shares", label: "有持分比例需列明" },
+          { value: "article341", label: "涉及土地法34-1程序" },
+          { value: "preemption", label: "可能有優先購買權" },
+          { value: "sharedLand", label: "共用土地需同步移轉或配合" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "共有與程序內容", show: ["shares", "article341", "preemption", "sharedLand"], placeholder: "例如：共有道路持分一併移轉；確認共有人優先購買權放棄" }
+        ]
+      },
+      {
+        id: "companyAuthority",
+        title: "買賣雙方是否為公司法人，代表人、公司決議、授權或印章是否完整？",
+        risk: "高",
+        note: "廠房交易常是公司對公司，需確認代表權與公司程序。",
+        options: [
+          { value: "normal", label: "自然人或公司文件完整" },
+          { value: "companyBoth", label: "雙方或一方為公司法人" },
+          { value: "resolutionNeeded", label: "需董事會、股東會或公司程序" },
+          { value: "agent", label: "代理人簽約或代簽" },
+          { value: "sealUnclear", label: "公司章、代表人章或簽名不清" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "法人與授權文件", show: ["companyBoth", "resolutionNeeded", "agent", "sealUnclear"], placeholder: "例如：買賣雙方為公司法人，確已依相關法令完成公司法程序；代理人補授權書" }
+        ]
+      },
+      {
+        id: "taxInvoiceArchive",
+        title: "稅務、發票、營業稅、實價登錄、火險、銀行費用或文件歸檔是否需提醒？",
+        risk: "中高",
+        note: "廠房常涉及公司、營業稅、發票與大量附件歸檔。",
+        options: [
+          { value: "normal", label: "一般稅費與實價登錄" },
+          { value: "businessTax", label: "涉及營業稅、發票或公司稅務" },
+          { value: "feeSplit", label: "火險、銀行手續費或代辦費需分擔" },
+          { value: "archive", label: "多頁附件、同案多版本或敏感資料需歸檔" },
+          { value: "unknown", label: "還不確定" }
+        ],
+        followups: [
+          { key: "detail", label: "稅務與文件內容", show: ["businessTax", "feeSplit", "archive"], placeholder: "例如：發票及營業稅由雙方會同會計確認；同案多版本以契約編號綁定歸檔" }
+        ]
+      }
+    ];
+
+    const state = { answers: {}, followups: {}, excluded: new Set() };
+
+    const byId = (id) => document.getElementById(id);
+    const escapeHtml = (value) => String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+
+    function renderQuestions() {
+      byId("questionList").innerHTML = questions.map((q, index) => {
+        const excluded = state.excluded.has(q.id);
+        const options = q.options.map((option) => `
+          <label class="option">
+            <input type="radio" name="${q.id}" value="${option.value}" ${state.answers[q.id] === option.value ? "checked" : ""} ${excluded ? "disabled" : ""}>
+            <span>${escapeHtml(option.label)}</span>
+          </label>
+        `).join("");
+        const followups = q.followups.map((item) => renderFollowup(q, item, excluded)).join("");
+        return `
+          <article class="question ${excluded ? "excluded" : ""}" data-question="${q.id}">
+            <div class="question-head">
+              <div class="question-heading">
+                <button class="icon-btn ${excluded ? "restore" : ""}" type="button" data-toggle="${q.id}" title="${excluded ? "恢復這題" : "排除這題"}">${excluded ? "+" : "×"}</button>
+                <div>
+                  <h3 class="question-title">Q${index + 1}. ${escapeHtml(q.title)}</h3>
+                  <p class="question-note">${escapeHtml(q.note)}</p>
+                </div>
+              </div>
+              <span class="tag ${q.risk === "最高" ? "danger" : q.risk === "高" ? "warn" : ""}">${escapeHtml(q.risk)}</span>
+            </div>
+            <div class="options">${options}</div>
+            <div class="followups">${followups}</div>
+          </article>
+        `;
+      }).join("");
+
+      document.querySelectorAll("input[type='radio']").forEach((input) => {
+        input.addEventListener("change", (event) => {
+          state.answers[event.target.name] = event.target.value;
+          renderQuestions();
+          updateOutput();
+        });
+      });
+      document.querySelectorAll("[data-followup]").forEach((input) => {
+        input.addEventListener("input", (event) => {
+          state.followups[event.target.dataset.followup] = event.target.value.trim();
+          updateOutput();
+        });
+        input.addEventListener("change", (event) => {
+          state.followups[event.target.dataset.followup] = event.target.value.trim();
+          updateOutput();
+        });
+      });
+      document.querySelectorAll("[data-toggle]").forEach((button) => {
+        button.addEventListener("click", () => toggleQuestion(button.dataset.toggle));
+      });
+      updateQuestionManager();
+    }
+
+    function renderFollowup(q, item, excluded) {
+      const selected = state.answers[q.id];
+      const visible = item.show.includes(selected) && !excluded;
+      const key = `${q.id}.${item.key}`;
+      if (item.type === "select") {
+        const options = item.options.map((option) => `<option value="${escapeHtml(option)}" ${state.followups[key] === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("");
+        return `
+          <label class="field ${visible ? "" : "hidden"}">
+            ${escapeHtml(item.label)}
+            <select data-followup="${key}">
+              <option value="">請選擇</option>
+              ${options}
+            </select>
+          </label>
+        `;
+      }
+      return `
+        <label class="field ${visible ? "" : "hidden"}">
+          ${escapeHtml(item.label)}
+          <textarea data-followup="${key}" placeholder="${escapeHtml(item.placeholder || "")}">${escapeHtml(state.followups[key] || "")}</textarea>
+        </label>
+      `;
+    }
+
+    function toggleQuestion(id) {
+      if (state.excluded.has(id)) state.excluded.delete(id);
+      else state.excluded.add(id);
+      renderQuestions();
+      updateOutput();
+    }
+
+    function restoreAllQuestions() {
+      state.excluded.clear();
+      renderQuestions();
+      updateOutput();
+      showToast("已恢復全部問題");
+    }
+
+    function updateQuestionManager() {
+      const active = questions.length - state.excluded.size;
+      byId("activeQuestionCount").textContent = `啟用 ${active} 題`;
+      const excluded = questions.filter((q) => state.excluded.has(q.id));
+      byId("excludedQuestions").innerHTML = excluded.length ? excluded.map((q, index) => `
+        <div class="manage-row">
+          <span>Q${questions.indexOf(q) + 1}. ${escapeHtml(q.title)}</span>
+          <button class="btn small secondary" type="button" data-restore="${q.id}">恢復</button>
+        </div>
+      `).join("") : `<p class="empty-state">目前沒有排除任何問題。</p>`;
+      document.querySelectorAll("[data-restore]").forEach((button) => {
+        button.addEventListener("click", () => toggleQuestion(button.dataset.restore));
+      });
+    }
+
+    function labelOf(id) {
+      if (state.excluded.has(id)) return "已排除";
+      const q = questions.find((item) => item.id === id);
+      const value = state.answers[id];
+      return q?.options.find((item) => item.value === value)?.label || "未回答";
+    }
+
+    function followText(id) {
+      const values = Object.keys(state.followups)
+        .filter((key) => key.startsWith(`${id}.`) && state.followups[key])
+        .map((key) => state.followups[key]);
+      return values.length ? `補充：${values.join("；")}。` : "";
+    }
+
+    function questionText(id) {
+      const q = questions.find((item) => item.id === id);
+      return `${q?.title || id}：${labelOf(id)}`;
+    }
+
+    function makeClause(text) {
+      return text.replace(/\s+/g, " ").trim();
+    }
+
+    function unique(items) {
+      return [...new Set(items.filter(Boolean))];
+    }
+
+    function uniqueRisks(items) {
+      const seen = new Set();
+      return items.filter((item) => {
+        if (!item?.text || seen.has(item.text)) return false;
+        seen.add(item.text);
+        return true;
+      });
+    }
+
+    function addRisk(risks, level, text) {
+      risks.push({ level, text });
+    }
+
+    function buildClauses() {
+      const clauses = [];
+      const missing = [];
+      const risks = [];
+      const templates = {
+        objectBundle: "本買賣標的之土地、建物、共同使用範圍、道路持分或相關地號，應以雙方確認之謄本、地籍資料、建物資料及附件為準；如約定多筆地號或土地建物須同時取得，未能同時完成移轉時，雙方應另行約定解約、價金返還及費用負擔。",
+        zoningFactory: "買方已知悉本標的使用分區、建物用途、工廠登記、營業登記及實際使用現況；如需辦理廠登遷入、營登遷出或其他主管機關程序，雙方應依本次約定之期限與責任辦理。",
+        unregisteredBuilding: "本標的如有未保存登記建物、稅籍資料、增建、違建或現況合法性事項，買方已於簽約前確認現況；稅籍移轉、拆除、滅失、補正或現況承受，依雙方書面約定辦理。",
+        soilPollution: "本標的如屬工業地或有污染疑慮，雙方應約定土壤污染檢測之委託、費用負擔、報告交付、污染改善及解除條件；檢測結果如有污染或需改善，應依本約約定處理價金返還、費用及損害賠償責任。",
+        condition: "買方已於簽約前至現場確認廠房屋況、滲漏水、壁癌、結構、設備及現況使用情形；如約定現況交屋、賣方免除瑕疵擔保、部分修繕或六個月漏水保固，應明確列明責任範圍、起算日及除外事項。",
+        utilitiesPower: "本標的之自來水、電力、動力電、電錶、水錶、用電容量、借名使用、試水電、移轉及申請費用，應由雙方於點交前確認；如需買方自行申請或承受相關容量與設備，費用及不能申請之風險應明確約定。",
+        equipment: "本標的附贈或移轉之機器設備、天車、固定物、動力設備、變電設備及其他附屬設備，應以雙方確認之設備清冊為準；涉及天車或高價設備者，應補列規格、數量、現況、安全檢驗、維修及移轉方式。",
+        solar: "本標的如有太陽能設備、屋頂出租、台電合約或相關收益，雙方應確認設備權屬、租約期限、換約程序、租金起算日、收益歸屬、費用負擔及不能換約之處理方式。",
+        delivery: "本標的點交、淨空、搬遷、延遲點交、售後使用、補貼、保留款或附條件撥款，應依雙方約定辦理；如賣方仍營運或使用，應明確列明使用期間、補償金、風險責任及逾期處理。",
+        lease: "本標的如出租中、售後回租或由第三人占用，雙方應確認租期、租金、押金、承租人排除、租約移轉、違約金及點交日切算；未能依期排除占用時，應約定違約與撥款處理。",
+        escrowPayment: "本案買賣價金、履約保證專戶、現金、本票、商業本票、價金解繳人、收款人代存專戶、保留款及撥款條件，應以書面清楚記載；未入專戶或由第三人代存者，應確認收款人身分、入帳期限及未入帳責任。",
+        loan: "買方貸款成數、核貸金額、核貸期限、核貸不足、補足現金、解約條件及買方提供文件義務，應依本次約定辦理；因買方信用或未配合資料致核貸不足者，責任歸屬應明確列明。",
+        titleDebt: "本標的如有抵押權、私人設定、民間債權、限制登記、預告登記或其他產權負擔，賣方應於約定期限內完成塗銷、清償或補正；未能完成時，雙方應依約處理解約、退款、違約及費用負擔。",
+        coOwnership: "本標的如涉及共有、持分比例、土地法第三十四條之一、優先購買權、共用土地、道路持分或其他共有人配合事項，應於簽約前確認程序及文件，並於契約或附件列明各方權利義務。",
+        companyAuthority: "買賣雙方如為公司法人或由代理人簽約，應確認公司名稱、統一編號、代表人、公司章、代表人章、授權書、印鑑證明及必要之公司法程序；文件不全者，應於過戶或撥款前補齊。",
+        taxInvoiceArchive: "本案稅務、發票、營業稅、實價登錄、火險、銀行手續費、代辦費及附件歸檔，應由雙方依主管機關、建經及地政士作業要求辦理；含敏感個資或同案多版本文件者，應以契約編號或標的資料綁定保存。"
+      };
+
+      questions.forEach((q) => {
+        if (state.excluded.has(q.id)) return;
+        const answer = state.answers[q.id];
+        if (!answer) {
+          missing.push(`Q${questions.indexOf(q) + 1}. ${q.title} 尚未回答`);
+          return;
+        }
+        if (answer === "unknown") {
+          missing.push(`Q${questions.indexOf(q) + 1}. ${q.title} 尚未確認`);
+          addRisk(risks, q.risk === "最高" ? "danger" : "warn", `${questionText(q.id)}，不建議直接產出正式特約。`);
+          return;
+        }
+        if (["single", "clear", "none", "normal", "notNeeded"].includes(answer)) return;
+        clauses.push(makeClause(`${templates[q.id]}${followText(q.id)}`));
+        if (q.risk === "最高") addRisk(risks, "danger", `${questionText(q.id)}，屬廠房案件最高風險條件，需核對原件、謄本、附件或主管機關文件。`);
+        else if (q.risk === "高") addRisk(risks, "warn", `${questionText(q.id)}，建議補齊期限、費用負擔、責任歸屬與佐證文件。`);
+        else addRisk(risks, "warn", `${questionText(q.id)}，建議列入案件核對清單。`);
+      });
+
+      addExcludedQuestionRisks(risks);
+      if (clauses.length > 0) clauses.unshift("買方於完稅款時，應依地政士通知將辦理產權移轉所需相關稅費、規費及代辦費匯入指定銀行帳戶。");
+      return { clauses: unique(clauses), missing: unique(missing), risks: uniqueRisks(risks) };
+    }
+
+    function addExcludedQuestionRisks(risks) {
+      if (state.excluded.has("soilPollution") && ["factoryMoveIn", "mixedUse"].includes(state.answers.zoningFactory)) {
+        addRisk(risks, "danger", "已排除土壤污染題，但用途或工廠登記涉及廠房營運，仍建議確認是否需土壤檢測或污染責任條款。");
+      }
+      if (state.excluded.has("utilitiesPower") && ["crane", "powerEquipment", "unclear"].includes(state.answers.equipment)) {
+        addRisk(risks, "danger", "已排除水電動力題，但設備題涉及天車或動力設備，仍需確認電力容量、電錶權屬與移轉費用。");
+      }
+      if (state.excluded.has("equipment") && ["powerTransfer", "borrowedMeter"].includes(state.answers.utilitiesPower)) {
+        addRisk(risks, "warn", "已排除設備題，但水電題涉及動力電或借名使用，應確認是否有附屬設備、變電設備或固定物需清冊。");
+      }
+      if (state.excluded.has("delivery") && ["sellerLeaseback", "tenantTransfer", "tenantRemove", "depositRent"].includes(state.answers.lease)) {
+        addRisk(risks, "danger", "已排除點交題，但本案有租約、回租或承租人占用，仍需確認點交日、淨空、補貼、保留款與撥款條件。");
+      }
+      if (state.excluded.has("escrowPayment") && ["threshold", "buyerMakeup", "cancelIfInsufficient"].includes(state.answers.loan)) {
+        addRisk(risks, "warn", "已排除履保金流題，但貸款條件會影響退款、撥款與補足現金，建議補問金流安排。");
+      }
+      if (state.excluded.has("companyAuthority") && ["businessTax", "feeSplit", "archive"].includes(state.answers.taxInvoiceArchive)) {
+        addRisk(risks, "warn", "已排除公司法人題，但稅務或發票事項通常需核對公司名稱、統編、代表人與授權文件。");
+      }
+      if (state.excluded.has("titleDebt") && ["notInEscrow", "collector", "releaseCondition"].includes(state.answers.escrowPayment)) {
+        addRisk(risks, "warn", "已排除產權負擔題，但款項未全入專戶或附條件撥款時，仍應確認抵押權、設定與塗銷時點。");
+      }
+    }
+
+    function updateOutput() {
+      const result = buildClauses();
+      byId("clauseCount").textContent = `${result.clauses.length} 條`;
+      byId("riskCount").textContent = `${result.risks.length} 項`;
+      byId("missingCount").textContent = `${result.missing.length} 項`;
+      byId("clauseOutput").innerHTML = renderClauses(result.clauses);
+      byId("riskOutput").innerHTML = renderRisks(result.risks);
+      byId("missingOutput").innerHTML = renderList(result.missing, "目前無待補資料。");
+      byId("excelOutput").innerHTML = renderExcelSummary(result);
+    }
+
+    function renderClauses(clauses) {
+      if (!clauses.length) return `<p class="empty-state">請先回答廠房問題，系統會在這裡產生特約草稿。</p>`;
+      return `<div class="clause-list">${clauses.map((text, index) => `<div class="clause">${numberToChinese(index + 1)}、${escapeHtml(text)}</div>`).join("")}</div>`;
+    }
+
+    function renderRisks(risks) {
+      if (!risks.length) return `<p class="empty-state">目前尚無高風險提醒。</p>`;
+      return `<ul class="risk-list">${risks.map((item) => `<li class="${item.level}">${escapeHtml(item.text)}</li>`).join("")}</ul>`;
+    }
+
+    function renderList(items, emptyText) {
+      if (!items.length) return `<p class="empty-state">${escapeHtml(emptyText)}</p>`;
+      return `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+    }
+
+    function renderExcelSummary(result) {
+      const active = questions.length - state.excluded.size;
+      const rows = [
+        ["案件類型", "廠房"],
+        ["啟用題數", `${active} / ${questions.length}`],
+        ["產出特約", `${result.clauses.length} 條`],
+        ["風險提醒", `${result.risks.length} 項`],
+        ["待補資料", `${result.missing.length} 項`],
+        ["最高風險題", "土壤污染、水電動力、設備天車、太陽能租約、售後回租、履保金流、產權負擔"],
+        ["建議人工核對", "謄本、使用分區、工廠登記、設備清冊、水電資料、租約、履保備忘錄、公司授權文件"]
+      ];
+      return `<table class="excel-table"><tbody>${rows.map(([key, value]) => `<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(value)}</td></tr>`).join("")}</tbody></table>`;
+    }
+
+    function copyClauses() {
+      const result = buildClauses();
+      const clauses = result.clauses.length
+        ? result.clauses.map((text, index) => `${numberToChinese(index + 1)}、${text}`).join("\n")
+        : "尚未產生特約事項。";
+      const risks = result.risks.length
+        ? `\n\n高風險提醒：\n${result.risks.map((item) => `- ${item.text}`).join("\n")}`
+        : "";
+      navigator.clipboard?.writeText(`廠房特約事項草稿\n${clauses}${risks}`).then(() => showToast("已複製特約草稿"));
+    }
+
+    function exportPdf() {
+      byId("printArea").innerHTML = renderPrintDocument();
+      window.print();
+    }
+
+    function renderPrintDocument() {
+      const result = buildClauses();
+      const today = new Date().toLocaleDateString("zh-TW");
+      const summaryRows = questions.map((q, index) => `
+        <tr><th>Q${index + 1}. ${escapeHtml(q.title)}</th><td>${escapeHtml(labelOf(q.id))}</td></tr>
+      `).join("");
+      const clauses = result.clauses.length
+        ? result.clauses.map((text, index) => `<p>${numberToChinese(index + 1)}、${escapeHtml(text)}</p>`).join("")
+        : `<p>尚未產生特約事項。</p>`;
+      const risks = result.risks.length
+        ? result.risks.map((item) => `<p>${item.level === "danger" ? "高風險" : "提醒"}：${escapeHtml(item.text)}</p>`).join("")
+        : `<p>目前尚無高風險提醒。</p>`;
+      const missing = result.missing.length
+        ? result.missing.map((item) => `<p>□ ${escapeHtml(item)}</p>`).join("")
+        : `<p>目前無待補資料。</p>`;
+
+      return `
+        <h1>廠房特約事項草稿</h1>
+        <div class="print-meta">匯出日期：${escapeHtml(today)}</div>
+        <h2>問答摘要</h2>
+        <table class="print-summary"><tbody>${summaryRows}</tbody></table>
+        <h2>特約事項草稿</h2>
+        ${clauses}
+        <h2>高風險提醒</h2>
+        ${risks}
+        <h2>待補資料</h2>
+        ${missing}
+      `;
+    }
+
+    function resetForm() {
+      state.answers = {};
+      state.followups = {};
+      state.excluded.clear();
+      renderQuestions();
+      updateOutput();
+      showToast("已清空");
+    }
+
+    function loadSample() {
+      state.answers = {
+        objectBundle: "landBuilding",
+        zoningFactory: "factoryMoveIn",
+        unregisteredBuilding: "taxTransfer",
+        soilPollution: "sellerPays",
+        condition: "leakWaiver",
+        utilitiesPower: "powerTransfer",
+        equipment: "crane",
+        solar: "taipowerLease",
+        delivery: "vacate",
+        lease: "tenantRemove",
+        escrowPayment: "promissoryNote",
+        loan: "buyerMakeup",
+        titleDebt: "bankMortgage",
+        coOwnership: "sharedLand",
+        companyAuthority: "companyBoth",
+        taxInvoiceArchive: "businessTax"
+      };
+      state.followups = {
+        "objectBundle.detail": "土地及建物須同時移轉，含共用通路持分。",
+        "zoningFactory.deadline": "買方於撥款後70日內辦理工廠登記遷入。",
+        "soilPollution.condition": "土壤檢測費用由賣方負擔，污染需改善時雙方得解除契約。",
+        "condition.scope": "買方知悉現況漏水，點交後自行維護，賣方免除漏水瑕疵擔保。",
+        "utilitiesPower.detail": "12廠動力電隨同移轉，移轉費用由買方負擔。",
+        "equipment.list": "天車1台，需補噸數、型號及安全檢驗紀錄。",
+        "solar.detail": "屋頂太陽能出租台電剩12年，換約費用由買方負擔，租金自點交日起歸買方。",
+        "lease.detail": "承租人租約至114年8月底，賣方於點交前排除承租人。",
+        "escrowPayment.detail": "簽約款含商業本票，收款人代存履保專戶，需確認入帳期限。",
+        "companyAuthority.detail": "買賣雙方為公司法人，應確認公司章、代表人章及公司法程序。"
+      };
+      state.excluded.clear();
+      renderQuestions();
+      updateOutput();
+      showToast("已載入範例");
+    }
+
+    function numberToChinese(number) {
+      const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+      if (number <= 10) return number === 10 ? "十" : digits[number];
+      if (number < 20) return `十${digits[number - 10]}`;
+      const tens = Math.floor(number / 10);
+      const ones = number % 10;
+      return `${digits[tens]}十${ones ? digits[ones] : ""}`;
+    }
+
+    function showToast(message) {
+      const toast = byId("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 1600);
+    }
+
+    byId("copyBtn").addEventListener("click", copyClauses);
+    byId("downloadBtn").addEventListener("click", exportPdf);
+    byId("resetBtn").addEventListener("click", resetForm);
+    byId("loadSampleBtn").addEventListener("click", loadSample);
+    byId("restoreAllBtn").addEventListener("click", restoreAllQuestions);
+
+    renderQuestions();
+    updateOutput();
+  </script>
+</body>
+</html>
