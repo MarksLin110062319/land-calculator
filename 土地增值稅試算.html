@@ -549,83 +549,30 @@ function getACoeff(level, holdYears) {
 }
 
 /*
-  ── 核心計算 ──
-  漲價倍數 = 漲價總數額 / 調整後前次現值
-  第一級：漲價倍數 < 100%  → 稅率20%
-  第二級：100% ≤ 倍數 < 200% → 稅率30%（含減徵）
-  第三級：倍數 ≥ 200%  → 稅率40%（含減徵）
-
-  一般稅額公式（含減徵）：
-    若只落第一級：
-      稅額 = 漲價總數額 × 20%
-    若落第二級（跨一、二）：
-      稅額(一) = 前次調整現值 × 20%
-      稅額(二) = (漲價 - 前次調整) × [30% - (10% × 減徵率)] - 前次調整 × A2
-      一般稅額 = 稅額(一) + 稅額(二)
-    若落第三級（跨一、二、三）：
-      稅額(一) = 前次調整現值 × 20%
-      稅額(二) = 前次調整現值 × [30% - (10% × 減徵率)] - 前次調整 × A2
-              = 前次調整 × [10% - 10%×減徵率 - A2]
-      稅額(三) = (漲價 - 2×前次調整) × [40% - (20%×減徵率)] - 前次調整 × A3
-      一般稅額 = 稅額(一) + 稅額(二) + 稅額(三)
-
-  超額一般稅額 = 一般稅額 - (漲價 × 20%)
-
-  自用稅額 = 漲價總數額 × 10%
+  一般稅額以全部漲價總數額乘適用級距稅率，再扣除該級的累進差額。
+  自用住宅試算依實際移轉面積分配，上限內按 10% 計算，
+  超過上限的部分按一般用地稅率計算。
 */
-function computeTax(appreciation, adjPrev, holdYears, reductionPct) {
-  const rr = reductionPct / 100; // 重劃減徵率（0~0.40）
-  const yearKey = holdYears;
-  const holdRr = getReductionRate(holdYears); // 持有年限減徵率
-
-  // 漲價倍數
-  const multiple = adjPrev > 0 ? appreciation / adjPrev : Infinity;
-
-  let generalTax = 0;
-  let breakdown = [];
-
-  if (appreciation <= 0) {
-    return { generalTax: 0, excessTax: 0, selfuseTax: 0, minTax: 0, breakdown: [] };
+function computeTax(appreciation, adjPrev, holdYears, reductionPct, transferArea, selfuseAreaLimit) {
+  const holdReduction = getReductionRate(holdYears);
+  let level = 1;
+  if (appreciation > 0 && appreciation >= adjPrev) {
+    level = appreciation < 2 * adjPrev ? 2 : 3;
   }
 
-  if (multiple < 1) {
-    // 第一級全部
-    generalTax = Math.floor(appreciation * 0.20 * (1 - rr));
-    breakdown.push({ label: '第一級（20%）', value: generalTax });
-  } else if (multiple < 2) {
-    // 跨一、二級
-    const p1 = adjPrev; // 第一級部分
-    const p2 = appreciation - adjPrev; // 第二級部分
-    const A2 = getACoeff(2, yearKey);
-    const t1 = Math.floor(p1 * 0.20 * (1 - rr));
-    const rate2 = 0.30 - 0.10 * holdRr;
-    const t2 = Math.floor(p2 * rate2 * (1 - rr) - adjPrev * A2 * (1 - rr));
-    generalTax = t1 + Math.max(0, t2);
-    breakdown.push({ label: '第一級（20%）', value: t1 });
-    breakdown.push({ label: `第二級（${(rate2*100).toFixed(0)}%，含持有減徵）`, value: Math.max(0, t2) });
-  } else {
-    // 跨一、二、三級
-    const p1 = adjPrev;
-    const p2 = adjPrev;
-    const p3 = appreciation - 2 * adjPrev;
-    const A2 = getACoeff(2, yearKey);
-    const A3 = getACoeff(3, yearKey);
-    const t1 = Math.floor(p1 * 0.20 * (1 - rr));
-    const rate2 = 0.30 - 0.10 * holdRr;
-    const t2 = Math.floor(p2 * rate2 * (1 - rr) - adjPrev * A2 * (1 - rr));
-    const rate3 = 0.40 - 0.20 * holdRr;
-    const t3 = Math.floor(p3 * rate3 * (1 - rr) - adjPrev * A3 * (1 - rr));
-    generalTax = t1 + Math.max(0, t2) + Math.max(0, t3);
-    breakdown.push({ label: '第一級（20%）', value: t1 });
-    breakdown.push({ label: `第二級（${(rate2*100).toFixed(0)}%，含持有減徵）`, value: Math.max(0, t2) });
-    breakdown.push({ label: `第三級（${(rate3*100).toFixed(0)}%，含持有減徵）`, value: Math.max(0, t3) });
-  }
+  const taxRate = 20 + (level - 1) * 10 * (1 - holdReduction);
+  const deductionPct = level === 1 ? 0 : Math.round(getACoeff(level, holdYears) * 100);
+  const deduction = adjPrev * deductionPct / 100;
+  const taxBeforeReduction = (appreciation * taxRate - adjPrev * deductionPct) / 100;
+  const generalTax = taxBeforeReduction * (100 - reductionPct) / 100;
 
-  const minTax  = Math.floor(appreciation * 0.20 * (1 - rr));
-  const excessTax = Math.max(0, generalTax - minTax);
-  const selfuseTax = Math.floor(appreciation * 0.10);
+  const selfuseArea = Math.min(transferArea, selfuseAreaLimit);
+  const excessArea = transferArea - selfuseArea;
+  const excessTax = generalTax * (excessArea / transferArea);
+  const selfuseAppreciation = appreciation * (selfuseArea / transferArea);
+  const selfuseTax = selfuseAppreciation / 10;
 
-  return { generalTax, excessTax, selfuseTax, minTax, breakdown };
+  return { level, taxRate, deduction, generalTax, excessArea, excessTax, selfuseArea, selfuseAppreciation, selfuseTax };
 }
 
 // ── CALCULATE ──
@@ -641,6 +588,7 @@ function calculate() {
   const idx    = getVal('priceIdx', 100);
   const reduction = getVal('reductionRate', 0);
   const holdYears = document.querySelector('input[name="holdYears"]:checked').value;
+  const landType = document.querySelector('input[name="landType"]:checked').value;
 
   if (!area)  { banner.textContent = '請輸入土地總面積'; banner.classList.add('show'); return; }
   if (!curr)  { banner.textContent = '請輸入公告現值'; banner.classList.add('show'); return; }
@@ -653,9 +601,12 @@ function calculate() {
   const adjPrevTotal = prev * area * ratio * adjIdx / 100;
   const appreciation = Math.max(0, currentTotal - adjPrevTotal);
 
-  const { generalTax, excessTax, selfuseTax, minTax, breakdown } = computeTax(
-    appreciation, adjPrevTotal, holdYears, reduction
-  );
+  const transferArea = area * ratio;
+  const selfuseAreaLimit = landType === 'urban' ? 300 : 700;
+  const {
+    level, taxRate, deduction, generalTax, excessArea, excessTax,
+    selfuseArea, selfuseAppreciation, selfuseTax
+  } = computeTax(appreciation, adjPrevTotal, holdYears, reduction, transferArea, selfuseAreaLimit);
 
   // Display result cards
   document.getElementById('res-general').textContent  = fmt(generalTax);
@@ -684,18 +635,20 @@ function calculate() {
   if (reduction > 0) html += brow('市地重劃減徵率', reduction.toFixed(2) + '%');
 
   html += section('一般稅額（累進計算）');
-  breakdown.forEach(b => {
-    html += brow(b.label, fmt(b.value), 'sub-total');
-  });
+  html += brow('適用級距與稅率', `第${level}級（${taxRate}%）`);
+  if (level > 1) html += brow('累進差額（元）', fmt(deduction));
   html += brow('一般稅額合計（元）', fmt(generalTax), 'total');
 
   html += section('超額一般稅額');
-  html += `<div class="brow"><span class="bl indent">一般稅額</span><span class="bv">${fmt(generalTax)}</span></div>`;
-  html += `<div class="brow"><span class="bl indent">按第一級最低稅率20%計算</span><span class="bv">${fmt(minTax)}</span></div>`;
+  const fmtArea = value => value.toLocaleString('zh-TW', { maximumFractionDigits: 6 }) + ' ㎡';
+  html += brow('自用住宅面積上限', fmtArea(selfuseAreaLimit));
+  html += brow('超過面積上限的移轉面積', fmtArea(excessArea));
   html += brow('超額一般稅額（元）', fmt(excessTax), 'total');
 
   html += section('自用住宅稅額');
-  html += brow('土地漲價總數額 × 10%', fmt(selfuseTax), 'total');
+  html += brow('適用自用住宅稅率的移轉面積', fmtArea(selfuseArea));
+  html += brow('適用自用住宅稅率的漲價數額（元）', fmt(selfuseAppreciation));
+  html += brow('自用住宅稅額（10%）', fmt(selfuseTax), 'total');
 
   rows.innerHTML = html;
 
